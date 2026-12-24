@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pydantic
+paramiko
+requests
+httpx
+streamlit
+pandas
+openai
+pytest

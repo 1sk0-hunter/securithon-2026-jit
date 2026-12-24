@@ -1,0 +1,21 @@
+Port 22
+AddressFamily any
+ListenAddress 0.0.0.0
+
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+ChallengeResponseAuthentication no
+PermitEmptyPasswords no
+
+PubkeyAuthentication yes
+AuthorizedKeysFile none
+TrustedUserCAKeys /etc/ssh/ca/jit_ca.pub
+AuthorizedPrincipalsFile /etc/ssh/principals/%u
+
+AllowUsers jitadmin
+UsePAM no
+LogLevel VERBOSE
+PrintMotd no
+
+Subsystem sftp /usr/lib/ssh/sftp-server
