@@ -1,11 +1,11 @@
-"""Слой 2: смысловой ИИ-анализатор (OpenAI-совместимый API / Ollama) + железный fail-safe.
+"""Слой 2: смысловой ИИ-анализатор (Gemini OpenAI-compatible API) + железный fail-safe.
 
 Поддерживает:
-- LLM_MODE=live|mock (по умолчанию live с мгновенным mock-fallback при ошибке/таймауте)
-- LLM_BASE_URL (по умолчанию http://localhost:11434/v1)
-- LLM_MODEL (по умолчанию qwen2.5:3b)
-- LLM_API_KEY (по умолчанию ollama)
-- LLM_TIMEOUT_SECONDS (по умолчанию 8.0)
+- LLM_MODE=live|mock (по умолчанию mock; при пустом ключе автоматически работает в mock без сети)
+- LLM_BASE_URL (по умолчанию https://generativelanguage.googleapis.com/v1beta/openai)
+- LLM_MODEL (по умолчанию gemini-2.5-flash)
+- LLM_API_KEY или GEMINI_API_KEY
+- LLM_TIMEOUT_SECONDS (по умолчанию 3.5, максимум 4.0 сек)
 
 Принцип безопасности: ИИ может только ужесточить оценку, но не ослабить вердикт правил.
 """
@@ -43,14 +43,19 @@ _VALID_CATEGORIES = {
 
 def _get_llm_config() -> dict[str, Any]:
     mode = (os.getenv("LLM_MODE", "mock") or "mock").strip().lower()
-    base_url = (os.getenv("LLM_BASE_URL", "http://localhost:11434/v1") or "http://localhost:11434/v1").rstrip("/")
-    model = (os.getenv("LLM_MODEL", "qwen2.5:3b") or "qwen2.5:3b").strip()
-    api_key = (os.getenv("LLM_API_KEY", "ollama") or "ollama").strip()
+    base_url = (
+        os.getenv("LLM_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai")
+        or "https://generativelanguage.googleapis.com/v1beta/openai"
+    ).rstrip("/")
+    model = (os.getenv("LLM_MODEL", "gemini-2.5-flash") or "gemini-2.5-flash").strip()
+    api_key = (os.getenv("LLM_API_KEY", "") or os.getenv("GEMINI_API_KEY", "")).strip()
+    if not api_key:
+        mode = "mock"
     try:
-        timeout = float(os.getenv("LLM_TIMEOUT_SECONDS", "8"))
+        timeout = float(os.getenv("LLM_TIMEOUT_SECONDS", "3.5"))
     except ValueError:
-        timeout = 8.0
-    timeout = max(1.0, min(8.0, timeout))
+        timeout = 3.5
+    timeout = max(0.5, min(4.0, timeout))
     return {
         "mode": mode,
         "base_url": base_url,
@@ -82,22 +87,21 @@ def _extract_json_object(raw: str) -> dict[str, Any] | None:
 
 
 def _call_llm_chat(system_prompt: str, user_prompt: str, expect_json: bool = True) -> str | None:
-    """Выполняет запрос к OpenAI-совместимому /chat/completions со строгим таймаутом 8 сек."""
+    """Выполняет запрос к Gemini/OpenAI-совместимому /chat/completions с таймаутом <= 4 сек."""
     cfg = _get_llm_config()
-    if cfg["mode"] == "mock":
+    if cfg["mode"] == "mock" or not cfg["api_key"]:
         return None
 
     url = f"{cfg['base_url']}/chat/completions"
     payload: dict[str, Any] = {
         "model": cfg["model"],
         "temperature": 0.1,
+        "max_tokens": 300 if expect_json else 350,
         "messages": [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_prompt},
         ],
     }
-    if expect_json:
-        payload["response_format"] = {"type": "json_object"}
 
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(
@@ -106,6 +110,7 @@ def _call_llm_chat(system_prompt: str, user_prompt: str, expect_json: bool = Tru
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {cfg['api_key']}",
+            "User-Agent": "CyberKorme-JIT/1.0",
         },
         method="POST",
     )
