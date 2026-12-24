@@ -42,7 +42,7 @@ _VALID_CATEGORIES = {
 
 
 def _get_llm_config() -> dict[str, Any]:
-    mode = (os.getenv("LLM_MODE", "live") or "live").strip().lower()
+    mode = (os.getenv("LLM_MODE", "mock") or "mock").strip().lower()
     base_url = (os.getenv("LLM_BASE_URL", "http://localhost:11434/v1") or "http://localhost:11434/v1").rstrip("/")
     model = (os.getenv("LLM_MODEL", "qwen2.5:3b") or "qwen2.5:3b").strip()
     api_key = (os.getenv("LLM_API_KEY", "ollama") or "ollama").strip()
