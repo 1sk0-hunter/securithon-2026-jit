@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CyberKorme JIT — Презентация (5 слайдов · 4 мин)</title>
+<link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./slides.css">
+</head>
+<body>
+<main class="deck" id="deck">
+
+  <!-- ==================== СЛАЙД 1: ПРОБЛЕМА + ТИТУЛ ==================== -->
+  <section class="slide slide-grid active" data-slide="1">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/mark.svg" alt="CyberKorme">
+        <span>CyberKorme JIT</span>
+        <span class="brand-sep"></span>
+        <span class="eyebrow">Securithon CyberKorme 2026 · Задание 5</span>
+      </div>
+      <div class="meta-right">
+        <span class="time-pill">0:00–0:30</span>
+        <span class="slide-num">01 / 05</span>
+      </div>
+    </header>
+
+    <div class="body">
+      <div class="s1-grid">
+        <div>
+          <div class="kicker">Zero Standing Privileges · Linux SSH</div>
+          <h1>Временный доступ без постоянных ключей</h1>
+          <p class="lead">Постоянные SSH-ключи и пароли админов — главная цель атак. CyberKorme выдаёт доступ ровно на 60–90 секунд, записывает каждое действие и защищает журнал цепочкой SHA-256.</p>
+
+          <div class="vs-row">
+            <div class="vs-card bad">
+              <div class="vs-label">Было · постоянный ключ</div>
+              <ul>
+                <li>Доступ <strong>24/7</strong> без срока давности</li>
+                <li>Утечка ключа = вход на <strong>все серверы</strong></li>
+                <li><strong>Нет записи</strong> команд и файлов</li>
+              </ul>
+            </div>
+            <div class="vs-card good">
+              <div class="vs-label">Стало · CyberKorme JIT</div>
+              <ul>
+                <li><strong>0</strong> постоянных прав на Linux</li>
+                <li>Одобрение <strong>4 глаза</strong> + TTL 1–2 мин</li>
+                <li>OpenSSH CA + <strong>неотключаемый аудит</strong></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="team-line">
+            <span>Команда:</span>
+            <span><b>Исламбек</b> — UI, питч</span>
+            <span>·</span>
+            <span><b>Ислам</b> — Backend, OpenSSH CA, AI, Docker</span>
+          </div>
+        </div>
+
+        <div class="shot-frame s1-shot">
+          <div class="shot-chrome">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="shot-url">http://127.0.0.1:8000/desk/ · Обзор доступа</span>
+            <span class="shot-tag">LIVE UI</span>
+          </div>
+          <div class="shot-img-wrap">
+            <img src="./assets/screenshots/01_overview.png" alt="Обзор доступа CyberKorme Desk">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <span>Слайд 1 · Проблема и решение · скриншот реальной панели CyberKorme Desk</span>
+      <code>OpenSSH CA · FastAPI · Alpine Linux · SQLite SHA-256</code>
+    </footer>
+  </section>
+
+  <!-- ==================== СЛАЙД 2: АРХИТЕКТУРА + 4 ГЛАЗА ==================== -->
+  <section class="slide" data-slide="2">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/mark.svg" alt="CyberKorme">
+        <span>CyberKorme JIT</span>
+        <span class="brand-sep"></span>
+        <span class="eyebrow">Архитектура безопасности</span>
+      </div>
+      <div class="meta-right">
+        <span class="time-pill">0:30–1:10</span>
+        <span class="slide-num">02 / 05</span>
+      </div>
+    </header>
+
+    <div class="body">
+      <div class="s2-head">
+        <div class="kicker">OpenSSH Certificate Authority</div>
+        <h2>Настоящая криптография вместо токенов в БД</h2>
+      </div>
+
+      <div class="flow">
+        <div class="flow-step">
+          <div class="flow-idx">01</div>
+          <b>Запрос</b>
+          <small>Сервер, цель с тикетом и TTL 60–90 сек</small>
+        </div>
+        <div class="flow-step">
+          <div class="flow-idx">02</div>
+          <b>4 глаза</b>
+          <small>Самоодобрение → HTTP 403, решает sec_dana</small>
+        </div>
+        <div class="flow-step hi">
+          <div class="flow-idx">03</div>
+          <b>OpenSSH CA</b>
+          <small>Подпись ed25519-cert (-V, -n, force-command)</small>
+        </div>
+        <div class="flow-step">
+          <div class="flow-idx">04</div>
+          <b>Linux-узел</b>
+          <small>srv-web-01 / srv-db-01, только TrustedUserCAKeys</small>
+        </div>
+        <div class="flow-step">
+          <div class="flow-idx">05</div>
+          <b>Перехват</b>
+          <small>jit_recorder.py: PTY, файлы, права, sudo</small>
+        </div>
+        <div class="flow-step">
+          <div class="flow-idx">06</div>
+          <b>Журнал</b>
+          <small>Цепочка SHA-256 + asciicast v2 плеер</small>
+        </div>
+      </div>
+
+      <div class="s2-bottom">
+        <div class="spec-list">
+          <div class="spec-item">
+            <h3>Нет постоянного входа</h3>
+            <p>В контейнерах Alpine выключены пароли и ключи: <code>PasswordAuthentication no</code>, <code>AuthorizedKeysFile none</code>, <code>PermitRootLogin no</code>.</p>
+          </div>
+          <div class="spec-item">
+            <h3>Привязка к одному серверу</h3>
+            <p>Имя целевого узла зашито в <code>-n server_id</code> (AuthorizedPrincipals): сертификат для <code>srv-web-01</code> физически не пустит на <code>srv-db-01</code>.</p>
+          </div>
+          <div class="spec-item">
+            <h3>Неотключаемый контроль</h3>
+            <p><code>force-command=/usr/local/bin/jit_recorder.py</code> вшит прямо в сертификат — запись работает даже через обычный <code>ssh.exe</code>.</p>
+          </div>
+        </div>
+
+        <div class="shot-frame s2-shot">
+          <div class="shot-chrome">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="shot-url">/desk/ · Запрос и правило 4 глаз</span>
+            <span class="shot-tag bad">HTTP 403 BLOCK</span>
+          </div>
+          <div class="shot-img-wrap">
+            <img class="pos-right" src="./assets/screenshots/02_grant_4eyes.png" alt="Блокировка самоодобрения HTTP 403">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <span>Слайд 2 · Скриншот: живая блокировка самоодобрения по правилу 4 глаз и AI-оценка риска цели</span>
+      <code>ssh-keygen -s jit_ca -V -5s:+90s -n srv-web-01</code>
+    </footer>
+  </section>
+
+  <!-- ==================== СЛАЙД 3: КОНТРОЛЬ СЕССИИ + 2 БОНУСА ==================== -->
+  <section class="slide" data-slide="3">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/mark.svg" alt="CyberKorme">
+        <span>CyberKorme JIT</span>
+        <span class="brand-sep"></span>
+        <span class="eyebrow">Контроль действий и детекция угроз</span>
+      </div>
+      <div class="meta-right">
+        <span class="time-pill">1:10–1:55</span>
+        <span class="slide-num">03 / 05</span>
+      </div>
+    </header>
+
+    <div class="body">
+      <div class="kicker">Все 4 категории ТЗ + 2 дополнительные функции</div>
+      <h2>Живой перехват, алерты на опасные команды и обрыв по TTL</h2>
+
+      <div class="s3-grid">
+        <div class="shot-frame s3-shot">
+          <div class="shot-chrome">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="shot-url">/desk/ · SSH-консоль (srv-web-01)</span>
+            <span class="shot-tag bad">CRITICAL &amp; HIGH ALERTS</span>
+          </div>
+          <div class="shot-img-wrap">
+            <img src="./assets/screenshots/03_ssh_console.png" alt="SSH-консоль с алертами на chmod 777 и sudo id">
+          </div>
+        </div>
+
+        <div class="s3-side">
+          <div class="cat-grid">
+            <div class="cat-tile">
+              <span>КАТЕГОРИЯ 01</span>
+              <b>Команды</b>
+              <small>command · ввод и код выхода</small>
+            </div>
+            <div class="cat-tile">
+              <span>КАТЕГОРИЯ 02</span>
+              <b>Процессы</b>
+              <small>process_exec · запуск программ</small>
+            </div>
+            <div class="cat-tile">
+              <span>КАТЕГОРИЯ 03</span>
+              <b>Файлы и права</b>
+              <small>file_change · chmod / chown</small>
+            </div>
+            <div class="cat-tile">
+              <span>КАТЕГОРИЯ 04</span>
+              <b>Привилегии</b>
+              <small>priv_esc · фиксация sudo / su</small>
+            </div>
+          </div>
+
+          <div class="bonus-card">
+            <div class="bonus-tag">Бонус 1 · Опасные команды + контроль цели</div>
+            <h3>Двухслойный детектор (fail-safe)</h3>
+            <p>Правила <code>rules.py</code> (&lt;1 мс) + <code>Gemini 3.1 Flash-Lite</code> с автоматическим <code>mock-fallback</code>. ИИ может только <strong>ужесточить</strong> вердикт и шлёт алерт в панель и Telegram.</p>
+          </div>
+
+          <div class="bonus-card warn">
+            <div class="bonus-tag">Бонус 2 · Принудительное завершение</div>
+            <h3>Обрыв активной сессии на 00:00</h3>
+            <p>Сторожевой поток проверяет срок каждые 2 сек. По истечении TTL или при <code>Revoke</code> сессия принудительно убивается (<code>SIGHUP/SIGKILL</code>) — повторный вход получает <code>403</code>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <span>Слайд 3 · Скриншот: реальное выполнение в Alpine-контейнере srv-web-01 с живым разбором Gemini API</span>
+      <code>cat /etc/hostname → OK · chmod 777 → CRITICAL · sudo id → HIGH</code>
+    </footer>
+  </section>
+
+  <!-- ==================== СЛАЙД 4: АУДИТ, ПЛЕЕР, SHA-256 ==================== -->
+  <section class="slide" data-slide="4">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/mark.svg" alt="CyberKorme">
+        <span>CyberKorme JIT</span>
+        <span class="brand-sep"></span>
+        <span class="eyebrow">Расследование и целостность журнала</span>
+      </div>
+      <div class="meta-right">
+        <span class="time-pill">1:55–2:45</span>
+        <span class="slide-num">04 / 05</span>
+      </div>
+    </header>
+
+    <div class="body">
+      <div class="kicker">Неотчуждаемый журнал и запись сессии</div>
+      <h2>Поиск по 4 полям, плеер терминала и детекция подделки SHA-256</h2>
+
+      <div class="s4-shots">
+        <div class="shot-frame">
+          <div class="shot-chrome">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="shot-url">/desk/ · Журнал аудита + Плеер сессии</span>
+            <span class="shot-tag">ASCIICAST V2</span>
+          </div>
+          <div class="shot-img-wrap">
+            <img class="pos-right" src="./assets/screenshots/04_audit_replay.png" alt="Воспроизведение сессии и поиск по журналу">
+          </div>
+        </div>
+
+        <div class="shot-frame">
+          <div class="shot-chrome">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="shot-url">/desk/ · Проверка SHA-256 (после UPDATE в БД)</span>
+            <span class="shot-tag bad">TAMPER DETECTED</span>
+          </div>
+          <div class="shot-img-wrap">
+            <img class="pos-right" src="./assets/screenshots/05_sha256_tamper.png" alt="Обнаружение подделки цепочки SHA-256">
+          </div>
+        </div>
+      </div>
+
+      <div class="s4-strip">
+        <div class="strip-box">
+          <small>Криптоцепочка журнала</small>
+          <b><code>entry_hash = SHA-256(seq_no, payload, prev_hash)</code> + якорь <code>audit_meta</code></b>
+        </div>
+        <div class="strip-box">
+          <small>Поиск и расследование</small>
+          <b>Фильтры: админ · сервер · время · команда + выгрузка отчёта <code>.md</code></b>
+        </div>
+        <div class="strip-box alert-accent">
+          <small>Ловит любую правку SQLite</small>
+          <b>И <code>UPDATE</code> поля, и <code>DELETE</code> строки (в середине или хвосте)</b>
+        </div>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <span>Слайд 4 · Слева: покадровый плеер терминала · Справа: живая детекция подмены с expected / actual хешами</span>
+      <code>GET /audit/verify · GET /sessions/{id}/recording · POST /demo/restore</code>
+    </footer>
+  </section>
+
+  <!-- ==================== СЛАЙД 5: РЕЗУЛЬТАТЫ, МАСШТАБ, ДЕМО ==================== -->
+  <section class="slide slide-grid" data-slide="5">
+    <header class="topbar">
+      <div class="brand">
+        <img src="./assets/mark.svg" alt="CyberKorme">
+        <span>CyberKorme JIT</span>
+        <span class="brand-sep"></span>
+        <span class="eyebrow">Итоги и готовность к продакшену</span>
+      </div>
+      <div class="meta-right">
+        <span class="time-pill">2:45–4:00</span>
+        <span class="slide-num">05 / 05</span>
+      </div>
+    </header>
+
+    <div class="body">
+      <div class="kicker">Подтверждено автотестами и живым прогоном</div>
+      <h2>100% ТЗ, два бонуса и готовность к контуру предприятия</h2>
+
+      <div class="s5-kpis">
+        <div class="kpi accent">
+          <div class="kpi-num">19/19</div>
+          <div class="kpi-lbl">Автотесты безопасности и хеш-цепи</div>
+          <div class="kpi-sub">pytest · 2.24 сек</div>
+        </div>
+        <div class="kpi accent">
+          <div class="kpi-num">13/13</div>
+          <div class="kpi-lbl">Сквозной E2E-сценарий на живом OpenSSH</div>
+          <div class="kpi-sub">e2e_smoke.py · TTL 90 с</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-num">0</div>
+          <div class="kpi-lbl">Постоянных ключей и паролей на хостах</div>
+          <div class="kpi-sub">PasswordAuth no · CA only</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-num">&lt; 1 с</div>
+          <div class="kpi-lbl">Анализ команд: правила + Gemini API</div>
+          <div class="kpi-sub">mock-fallback без интернета</div>
+        </div>
+      </div>
+
+      <div class="s5-cols">
+        <div class="prod-card">
+          <h3>Закрытый контур</h3>
+          <p>Панель без внешних CDN (локальные шрифты и SVG, строгий CSP). Автономный режим <code>mock</code> работает полностью без интернета и облачных ключей.</p>
+        </div>
+        <div class="prod-card">
+          <h3>Лёгкое масштабирование</h3>
+          <p>На сотни Linux-серверов через Ansible раскатываются только <code>jit_ca.pub</code> и <code>jit_recorder.py</code> — никаких тяжёлых агентов.</p>
+        </div>
+        <div class="prod-card">
+          <h3>Интеграции для РК</h3>
+          <p>OIDC/AD, тикеты Jira, SIEM (syslog/CEF), внешний WORM-якорь. Соответствие требованиям минимальных привилегий и аудита доступа РК.</p>
+        </div>
+      </div>
+
+      <div class="cta-bar">
+        <div class="cta-left">
+          <b>Переходим к живому демо и вопросам жюри</b>
+          <span>http://127.0.0.1:8000/desk/  ·  TTL 90 с  ·  резерв: Streamlit :8501</span>
+        </div>
+        <div class="cta-right">
+          <div><b>Исламбек</b> · UI CyberKorme Desk, защита</div>
+          <div><b>Ислам</b> · FastAPI, OpenSSH CA, AI, Docker</div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="foot">
+      <span>Слайд 5 · Итоги · Готово к ответам на вопросы жюри (2 мин)</span>
+      <code>Securithon CyberKorme 2026 · Задание 5 · 100% MVP + 2 бонуса</code>
+    </footer>
+  </section>
+
+</main>
+
+<div class="nav-hint" aria-label="Навигация по слайдам">
+  <button id="prev" title="Назад (←)">←</button>
+  <span id="idx">1 / 5</span>
+  <button id="next" title="Вперёд (→)">→</button>
+  <button id="fs" title="Полный экран (F)">⛶</button>
+</div>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const idxEl = document.getElementById('idx');
+  let cur = 0;
+
+  function fit() {
+    const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    for (const s of slides) {
+      s.style.transform = `scale(${scale})`;
+    }
+  }
+
+  function show(n) {
+    cur = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, i) => s.classList.toggle('active', i === cur));
+    idxEl.textContent = `${cur + 1} / ${slides.length}`;
+    history.replaceState(null, '', `#${cur + 1}`);
+  }
+
+  const hash = parseInt(location.hash.slice(1), 10);
+  if (hash >= 1 && hash <= slides.length) cur = hash - 1;
+
+  document.getElementById('prev').onclick = () => show(cur - 1);
+  document.getElementById('next').onclick = () => show(cur + 1);
+  document.getElementById('fs').onclick = () => {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  };
+
+  window.addEventListener('keydown', e => {
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); show(cur + 1); }
+    else if (['ArrowLeft', 'PageUp'].includes(e.key)) { e.preventDefault(); show(cur - 1); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length - 1);
+    else if (e.key.toLowerCase() === 'f') document.getElementById('fs').click();
+  });
+
+  window.addEventListener('resize', fit);
+  fit();
+  show(cur);
+})();
+</script>
+</body>
+</html>
