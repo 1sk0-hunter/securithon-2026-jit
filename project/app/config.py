@@ -32,6 +32,8 @@ INTERNAL_NODE_TOKEN = os.environ.get("INTERNAL_NODE_TOKEN", "jit-node-secret-202
 LLM_MODE = os.environ.get("LLM_MODE", "mock")
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "http://localhost:11434/v1")
 LLM_MODEL = os.environ.get("LLM_MODEL", "qwen2.5:3b")
+TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
 
 USERS = [
     {

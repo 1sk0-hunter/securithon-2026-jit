@@ -40,6 +40,7 @@ from app.db import (
     utc_now,
     verify_audit_chain,
 )
+from app.notifier import notify_security_alert
 from app.ssh_client import execute_ssh_command
 
 
@@ -384,13 +385,22 @@ def revoke_grant(grant_id: str, body: GrantRevokeBody) -> dict[str, Any]:
             status_code=400,
             detail=f"Доступ уже завершён (статус '{grant['status']}')",
         )
-    return update_grant_status(
+    updated = update_grant_status(
         grant_id=grant_id,
         new_status="revoked",
         actor=body.actor,
         reason=body.reason or "Принудительный отзыв офицером ИБ",
         event_type="grant_revoked",
     )
+    notify_security_alert(
+        title="Доступ принудительно отозван",
+        admin_user=grant["admin_user"],
+        server_id=grant["server_id"],
+        grant_id=grant_id,
+        severity="high",
+        reason=body.reason or "Принудительный отзыв офицером ИБ",
+    )
+    return updated
 
 
 @app.post("/grants/{grant_id}/complete")
@@ -521,6 +531,17 @@ def _ingest_single_event(item: InternalEventItem) -> dict[str, Any]:
         severity=severity,
         alert_reason=alert_reason,
     )
+    if is_dangerous or item.event_type == "session_killed":
+        notify_security_alert(
+            title="Обнаружена опасная активность" if is_dangerous else "Сессия принудительно завершена",
+            admin_user=item.admin_user,
+            server_id=item.server_id,
+            grant_id=item.grant_id,
+            command_text=item.command_text,
+            severity=severity,
+            reason=alert_reason,
+            details=item.details,
+        )
     return saved
 
 
