@@ -69,7 +69,7 @@ window.bastion=(()=>{
   if(status!=='active')addEvent(g,'grant_'+status,'',start+(ttl-1)*1000)
  }
  requests.reverse();events.sort((a,b)=>a.ts.localeCompare(b.ts));
- let seq=0;
+ let seq=0,backupEvents=null;
  for(const e of events)e.seq_no=++seq;
  const lookup=id=>requests.find(g=>g.id===id);
  function log(g,type,cmd=''){
@@ -122,11 +122,29 @@ window.bastion=(()=>{
   },
   async credentials(id){const g=active(id);return {cert_details:'Демонстрационный сертификат\n'+g.id+' · '+g.server_id+'\nДействует до '+new Date(g.expires_at).toLocaleString('ru-RU')}},
   async execute(id,command){
-   const g=active(id),samples={hostname:g.server_id,whoami:'jitadmin',uptime:'up 18 days, 2 users, load average: 0.23, 0.31, 0.28','uname -a':'Linux '+g.server_id+' 6.8.0 x86_64 GNU/Linux',pwd:'/home/jitadmin',date:new Date().toISOString()};
-   let out=Object.hasOwn(samples,command)?samples[command]:'Демостенд поддерживает только команды: '+Object.keys(samples).join(', ')+'.';
+   const g=active(id),samples={hostname:g.server_id,whoami:'jitadmin',uptime:'up 18 days, 2 users, load average: 0.23, 0.31, 0.28','uname -a':'Linux '+g.server_id+' 6.8.0 x86_64 GNU/Linux',pwd:'/home/jitadmin',date:new Date().toISOString(),'cat /etc/app/app.conf':'APP_ENV=production\nPORT=8080\nLOG_LEVEL=info','echo "# tuned" >> /tmp/jit_demo.conf':'[file_change] /tmp/jit_demo.conf обновлен','chmod 640 /tmp/jit_demo.conf':'[perm_change] /tmp/jit_demo.conf: 0644 -> 0640','sudo id':'uid=0(root) gid=0(root) groups=0(root)','chmod 777 /etc/app/app.conf':'[perm_change] /etc/app/app.conf: 0644 -> 0777','cat /etc/shadow':'root:$6$DEMO_MASKED::0:99999:7:::'};
+   let out=Object.hasOwn(samples,command)?samples[command]:'Демостенд поддерживает команды: '+Object.keys(samples).join(', ')+'.';
+   const danger=/chmod\s+777|\/etc\/shadow|rm\s+-rf|iptables\s+-F/.test(command);
+   const analysis=danger?{is_dangerous:true,severity:'critical',category:'rule_match',matches_purpose:false,reason:'Опасная команда обнаружена правилами ИБ',recommend_revoke:true,source:'rules'}:{is_dangerous:false,severity:'info',category:'normal',matches_purpose:true,reason:'Команда в рамках заявленной цели',recommend_revoke:false,source:'mock'};
    const frames=recordings.get(id)||[],t=(frames.at(-1)?.t??-1)+1;
    frames.push({t,data:'$ '+command},{t:t+.5,data:out});recordings.set(id,frames);
-   log(g,'command',command);return {stdout:out,exit_code:Object.hasOwn(samples,command)?0:1}
+   const ev=addEvent(g,command.includes('chmod ')?'perm_change':command.startsWith('sudo ')?'priv_esc':'command',command,Date.now(),danger?analysis.reason:'');ev.seq_no=++seq;
+   if(danger)ev.severity='critical';
+   return {stdout:out,exit_code:Object.hasOwn(samples,command)?0:1,analysis}
+  },
+  async tamper(mode,seq_no,new_command_text='ls -la'){
+   await verify();
+   if(!backupEvents)backupEvents=events.map(e=>({...e}));
+   const idx=events.findIndex(e=>e.seq_no===Number(seq_no));
+   if(idx<0)throw Error('Запись № '+seq_no+' не найдена.');
+   if(mode==='delete')events.splice(idx,1);
+   else events[idx].command_text=new_command_text;
+   return {ok:true,mode,tampered_seq_no:Number(seq_no)}
+  },
+  async restore(){
+   if(!backupEvents)throw Error('Нет резервной копии журнала.');
+   events.length=0;for(const e of backupEvents)events.push({...e});backupEvents=null;
+   return {ok:true,restored_records:events.length}
   },verify
  };
 })();

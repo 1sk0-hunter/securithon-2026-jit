@@ -228,7 +228,7 @@ function renderTerminal(){
  page.innerHTML+='<div class="console-bar">'+select('session',available.map(x=>opt(x.id,person(x.admin_user).name+' · '+x.server_id+' · '+x.id,g.id)).join(''),'aria-label="Сессия"')+'<div class="row">'+ico('timer',16)+'<span data-timer="'+id+'" class="timeleft">'+countdown(left(g))+'</span>'+btn('complete','Завершить','','',g.id)+'</div></div>'+
  '<section class="terminal"><div class="term-title">'+ico('terminal',18)+esc(g.server_id)+'<span>'+(api.demo?'Симуляция SSH':'SSH')+'</span></div>'+
  '<pre id="output" role="log"></pre><form id="command"><label for="line">$</label><input id="line" name="command" required maxlength="2000" placeholder="Введите команду" autocapitalize="off" autocomplete="off" spellcheck="false"><button class="btn primary">Выполнить</button></form></section>'+
- '<div class="row samples">'+['hostname','whoami','uptime','uname -a','pwd','date'].map(c=>btn('sample',c,'','mono',c)).join('')+'</div><p class="notice">Цель доступа — '+esc(g.purpose)+'</p>';
+ '<div class="row samples">'+['cat /etc/app/app.conf','echo "# tuned" >> /tmp/jit_demo.conf','chmod 640 /tmp/jit_demo.conf','sudo id','chmod 777 /etc/app/app.conf','cat /etc/shadow','hostname','whoami'].map(c=>btn('sample',c,'','mono'+(c.includes('777')||c.includes('shadow')?' danger':''),c)).join('')+'</div><p class="notice">Цель доступа — '+esc(g.purpose)+'</p>';
  showLog();
 }
 function showLog(){
@@ -276,7 +276,7 @@ function grantDetail(id){
  if(g.closed_reason)pairs.push(['Причина',esc(g.closed_reason)]);
  let html='<div class="stack"><div class="between"><span class="mono subtle">'+esc(g.id)+'</span>'+status(g)+'</div><h3 class="purpose-title">'+esc(g.purpose)+'</h3>'+info(pairs);
  if(risk.risk_score!=null)html+='<div class="risk"><div class="between"><h3>Риск доступа</h3><span class="'+(risk.risk_score>=70?'danger':risk.risk_score>=35?'warning':'ok')+'">'+riskLabel+' · '+esc(risk.risk_score)+'/100</span></div><small>'+esc((risk.reasons||[]).join('. '))+'</small></div>';
- if(s==='pending')html+='<label>Согласующий'+select('reviewer',db.users.filter(u=>u.role==='approver'&&u.id!==g.admin_user).map(u=>opt(u.id,u.name,view.reviewer)).join(''))+'</label><label>Комментарий<textarea id="comment" maxlength="700" rows="2" placeholder="Необязательно"></textarea></label><div class="line-actions">'+btn('deny','Отклонить','denied','danger',id)+btn('approve','Одобрить','check','primary',id)+'</div>';
+ if(s==='pending')html+='<label>Согласующий'+select('reviewer',db.users.filter(u=>u.role==='approver'&&u.id!==g.admin_user).map(u=>opt(u.id,u.name,view.reviewer)).join(''))+'</label><label>Комментарий<textarea id="comment" maxlength="700" rows="2" placeholder="Необязательно"></textarea></label><div class="line-actions">'+btn('self-approve','Тест 4 глаз (403)','shield','plain',id)+btn('deny','Отклонить','denied','danger',id)+btn('approve','Одобрить','check','primary',id)+'</div>';
  if(s==='active')html+='<div class="row wrap">'+btn('ssh','Открыть консоль','terminal','primary',id)+btn('certificate','Сертификат','key','',id)+'</div><div class="row wrap">'+btn('complete','Завершить','','plain',id)+btn('revoke','Отозвать доступ','','danger plain',id)+'</div>';
  if(!['pending','denied'].includes(s))html+='<div class="line-actions">'+btn('replay','Запись','play','',id)+btn('report','Отчёт','audit','',id)+'</div>';
  show('Запрос доступа',html+'</div>','drawer',id);
@@ -374,9 +374,12 @@ async function certificate(id){
 async function verifyLog(){
  const res=await readDetail('Проверка журнала','verify',()=>api.verify());if(!res)return;
  const blocks=db.events.slice(0,6).reverse();
+ const defaultSeq=db.events[0]?.seq_no??1;
+ const seqOpts=db.events.slice(0,30).map(e=>opt(String(e.seq_no),'#'+e.seq_no+' · '+(eventNames[e.event_type]||e.event_type),String(defaultSeq))).join('');
+ const tamperHtml=api.tamper?'<details class="stack" style="margin-top:6px"><summary style="cursor:pointer;font-size:.88rem;color:var(--second)">Тест подделки журнала (для жюри)</summary><div class="stack" style="margin-top:12px"><label>Режим'+select('tamperMode',opt('modify','Изменить команду (UPDATE)','modify')+opt('delete','Удалить запись (DELETE)','modify'))+'</label><label>Запись'+select('tamperSeq',seqOpts)+'</label><label>Новое значение команды<input id="tamperCmd" value="ls -la" maxlength="200"></label><div class="line-actions">'+btn('restore','Восстановить','','plain')+btn('tamper','Подделать','alert','danger')+'</div></div></details>':'';
  show('Целостность журнала','<div class="stack"><h3 class="row '+(res.valid?'ok':'danger')+'">'+ico(res.valid?'shield':'alert',21)+(res.valid?'Цепочка SHA-256 цела':'Обнаружено нарушение')+'</h3>'+info([['Проверено записей',String(res.total_records)],['Хеш последней записи','<code>'+esc(res.last_hash)+'</code>']])+
- (res.errors||[]).slice(0,6).map(e=>'<p class="danger">№ '+esc(e.seq_no)+' · '+esc(e.message)+'</p>').join('')+
- (blocks.length?'<h3>Последние события</h3><div class="chain">'+blocks.map(e=>btn('event','#'+e.seq_no,'','mono',String(e.seq_no))).join('')+'</div>':'')+(api.demo?'<small>Проверка охватывает демонстрационные события этой вкладки.</small>':'')+btn('close','Готово','','primary')+'</div>','drawer','verify')
+ (res.errors||[]).slice(0,6).map(e=>'<p class="danger">№ '+esc(e.seq_no)+' · '+esc(e.message)+(e.expected_hash?'<br><small class="mono">expected: '+esc(String(e.expected_hash).slice(0,16))+'… · actual: '+esc(String(e.actual_hash||'').slice(0,16))+'…</small>':'')+'</p>').join('')+
+ (blocks.length?'<h3>Последние события</h3><div class="chain">'+blocks.map(e=>btn('event','#'+e.seq_no,'','mono',String(e.seq_no))).join('')+'</div>':'')+tamperHtml+(api.demo?'<small>Проверка охватывает демонстрационные события этой вкладки.</small>':'')+btn('close','Готово','','primary')+'</div>','drawer','verify')
 }
 function downloadReport(id){
  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([savedReport],{type:'text/markdown;charset=utf-8'}));
@@ -422,6 +425,20 @@ async function handleAction(target){
  case 'sort':view.newest=!view.newest;view.offset=0;fillRows();break;
  case 'host-sessions':setScreen('sessions','active');view.server=id;renderList();break;
  case 'approve':case 'deny':await changeStatus(cmd,id);break;
+ case 'self-approve':{
+  const g=getGrant(id);
+  try{await api.change(id,'approve',{approver_user:g.admin_user,comment:'Проверка самоодобрения (4 глаза)'});notify('Ошибка: самоодобрение прошло',true)}
+  catch(err){errorMessage(Error('Заблокировано (правило 4 глаз): '+err.message));notify('HTTP 403: самоодобрение запрещено')}
+  break
+ }
+ case 'tamper':{
+  const mode=$('select[name=tamperMode]',element)?.value||'modify';
+  const seq_no=Number($('select[name=tamperSeq]',element)?.value||1);
+  const new_cmd=$('#tamperCmd',element)?.value||'ls -la';
+  await api.tamper(mode,seq_no,new_cmd);await loadData();await verifyLog();
+  notify('Запись #'+seq_no+(mode==='delete'?' удалена':' изменена')+' (тест)');break
+ }
+ case 'restore':await api.restore();await loadData();await verifyLog();notify('Журнал восстановлен из резервной копии');break;
  case 'complete':case 'revoke':confirmEnd(cmd,id);break;
  case 'confirm-complete':case 'confirm-revoke':await changeStatus(cmd.slice(8),id);break;
  case 'ssh':view.session=id;setScreen('terminal');$('#line')?.focus();break;
@@ -475,7 +492,9 @@ document.addEventListener('submit',async e=>{
    messages.push('$ '+command);form.reset();showLog();
    try{
     const result=await api.execute(id,command);
-    messages.push([result.stdout,result.stderr,result.analysis?.alert_reason,result.exit_code?'Код выхода '+result.exit_code:''].filter(Boolean).join('\n').trim()||'Выполнено');
+    const analysisNote=result.analysis?.reason?((result.analysis.is_dangerous?'[ALERT '+String(result.analysis.severity||'high').toUpperCase()+'] ':'[OK] ')+result.analysis.reason+(result.analysis.recommend_revoke?' — рекомендуется отозвать доступ':'')):'';
+    messages.push([result.stdout,result.stderr,analysisNote,result.exit_code?'Код выхода '+result.exit_code:''].filter(Boolean).join('\n').trim()||'Выполнено');
+    if(result.analysis?.is_dangerous)notify('Опасная команда: '+result.analysis.reason,true);
    }catch(err){messages.push('Ошибка · '+err.message)}
    showLog();$('#line')?.focus();
    if(!api.demo){db=await api.load();renderSide();if(view.page==='terminal'&&getGrant(view.session)?.status!=='active')renderTerminal()}

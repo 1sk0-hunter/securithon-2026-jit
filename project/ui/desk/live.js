@@ -39,6 +39,8 @@ window.bastion=(()=>{
     credentials:id=>grant(id,'credentials'),
     report:id=>grant(id,'report'),
     execute:(id,command)=>grant(id,'exec',{command}),
-    verify:()=>request('/audit/verify')
+    verify:()=>request('/audit/verify'),
+    tamper:(mode,seq_no,new_command_text='ls -la')=>request('/demo/tamper',{mode,seq_no,new_command_text}),
+    restore:()=>request('/demo/restore',{})
   }
 })();
